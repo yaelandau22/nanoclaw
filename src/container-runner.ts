@@ -56,6 +56,19 @@ interface VolumeMount {
   readonly: boolean;
 }
 
+/** Recursively chmod a directory and all its contents. */
+function chmodRecursive(dir: string, mode: number): void {
+  fs.chmodSync(dir, mode);
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      chmodRecursive(fullPath, mode);
+    } else {
+      fs.chmodSync(fullPath, mode);
+    }
+  }
+}
+
 function buildVolumeMounts(
   group: RegisteredGroup,
   isMain: boolean,
@@ -157,6 +170,12 @@ function buildVolumeMounts(
       fs.cpSync(srcDir, dstDir, { recursive: true });
     }
   }
+  // When the host runs as root (uid=0), the sessions dir and all contents
+  // are owned by root but the container runs as node (uid=1000). Recursively
+  // chmod so Claude Code can create subdirs (session-env) and read skills.
+  if (process.getuid?.() === 0) {
+    chmodRecursive(groupSessionsDir, 0o777);
+  }
   mounts.push({
     hostPath: groupSessionsDir,
     containerPath: '/home/node/.claude',
@@ -200,6 +219,9 @@ function buildVolumeMounts(
   );
   if (!fs.existsSync(groupAgentRunnerDir) && fs.existsSync(agentRunnerSrc)) {
     fs.cpSync(agentRunnerSrc, groupAgentRunnerDir, { recursive: true });
+  }
+  if (process.getuid?.() === 0 && fs.existsSync(groupAgentRunnerDir)) {
+    fs.chmodSync(groupAgentRunnerDir, 0o777);
   }
   mounts.push({
     hostPath: groupAgentRunnerDir,
@@ -282,6 +304,12 @@ export async function runContainerAgent(
 
   const groupDir = resolveGroupFolderPath(group.folder);
   fs.mkdirSync(groupDir, { recursive: true });
+  // When the host runs as root (uid=0), the group dir is owned by root but
+  // the container runs as node (uid=1000). chmod so the agent can create
+  // files (repos, notes, etc.) in its workspace.
+  if (process.getuid?.() === 0) {
+    fs.chmodSync(groupDir, 0o777);
+  }
 
   const mounts = buildVolumeMounts(group, input.isMain);
   const safeName = group.folder.replace(/[^a-zA-Z0-9-]/g, '-');
