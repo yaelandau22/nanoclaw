@@ -1,0 +1,5 @@
+[user]
+    name = yaelandau22-bot
+    email = yaelandau22-bot@users.noreply.github.com
+[credential]
+    helper = store --file /workspace/group/.git-credentials
