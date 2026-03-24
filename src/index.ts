@@ -37,6 +37,7 @@ import {
   initDatabase,
   setRegisteredGroup,
   setRouterState,
+  deleteSession,
   setSession,
   storeChatMetadata,
   storeMessage,
@@ -331,6 +332,13 @@ async function runAgent(
     }
 
     if (output.status === 'error') {
+      // Clear stale session if the error is about a missing conversation
+      // so the next retry starts fresh instead of looping on the same error
+      if (output.error?.includes('No conversation found with session ID')) {
+        logger.warn({ group: group.name }, 'Clearing stale session');
+        delete sessions[group.folder];
+        deleteSession(group.folder);
+      }
       logger.error(
         { group: group.name, error: output.error },
         'Container agent error',

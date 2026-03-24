@@ -17,6 +17,10 @@ groups/main/*
 groups/global/*
 !groups/main/CLAUDE.md
 !groups/global/CLAUDE.md
+!groups/dev_agent/
+groups/dev_agent/*
+!groups/dev_agent/CLAUDE.md
+!groups/dev_agent/.gitconfig
 
 # Secrets
 *.keys.json
